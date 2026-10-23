@@ -1,3 +1,4 @@
+#include "rendering/Earth.hpp"
 #include "rendering/Window.hpp"
 #include "ui/Overlay.hpp"
 #include <glad/gl.h>
@@ -10,6 +11,8 @@ int main(int argc, char** argv) try {
     const bool smoke = argc == 2 && std::string_view(argv[1]) == "--smoke-test";
     orbit::Window window(!smoke);
     orbit::Overlay overlay(window.native());
+    orbit::OrbitCamera camera;
+    orbit::Earth earth;
     int remaining = 3;
     while (!window.closing()) {
         glfwPollEvents();
@@ -22,7 +25,9 @@ int main(int argc, char** argv) try {
         glViewport(0, 0, size.x, size.y);
         glClearColor(0.024f, 0.043f, 0.078f, 1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        overlay.draw();
+        overlay.begin(camera);
+        earth.draw(camera, size, overlay.atmosphere);
+        overlay.finish();
         window.present();
         if (smoke) {
             if (glGetError() != GL_NO_ERROR) return 1;

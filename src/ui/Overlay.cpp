@@ -1,3 +1,4 @@
+#include "camera/OrbitCamera.hpp"
 #include "Overlay.hpp"
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -32,7 +33,7 @@ Overlay::~Overlay() {
     ImGui::DestroyContext();
 }
 
-void Overlay::draw() {
+void Overlay::begin(OrbitCamera& camera) {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
@@ -41,6 +42,8 @@ void Overlay::draw() {
         ImGui::TextColored({0.29f, 0.86f, 1, 1}, " ORBITLENS ");
         ImGui::Separator();
         if (ImGui::BeginMenu("View")) {
+            ImGui::MenuItem("Atmosphere", nullptr, &atmosphere);
+            if (ImGui::MenuItem("Reset camera", "R")) camera.reset();
             bool sync = vsync_;
             if (ImGui::MenuItem("Vertical sync", nullptr, &sync)) {
                 vsync_ = sync;
@@ -56,16 +59,16 @@ void Overlay::draw() {
         }
         ImGui::EndMainMenuBar();
     }
-    if (io.DisplaySize.x > 240 && io.DisplaySize.y > 180) {
-        auto* canvas = ImGui::GetBackgroundDrawList();
-        const ImVec2 center{io.DisplaySize.x / 2, io.DisplaySize.y / 2 - 12};
-        canvas->AddCircle(center, 24, IM_COL32(53, 207, 240, 255), 64, 2);
-        canvas->AddEllipse(center, {46, 12}, IM_COL32(114, 160, 198, 255), -0.5f, 80, 1.5f);
-        canvas->AddCircleFilled({center.x + 40, center.y - 22}, 4, IM_COL32(255, 157, 78, 255));
-        const char* label = "OpenGL 4.1 Core ready";
-        canvas->AddText({center.x - ImGui::CalcTextSize(label).x / 2, center.y + 44},
-                        IM_COL32(154, 180, 206, 255), label);
+    if (!io.WantCaptureMouse && io.DisplaySize.y > 0) {
+        if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
+            camera.drag(io.MouseDelta.x / io.DisplaySize.y, io.MouseDelta.y / io.DisplaySize.y);
+        camera.zoom(io.MouseWheel);
     }
+    if (!io.WantCaptureKeyboard && ImGui::IsKeyPressed(ImGuiKey_R)) camera.reset();
+    camera.update(io.DeltaTime);
+}
+
+void Overlay::finish() {
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

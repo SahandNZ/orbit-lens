@@ -2,6 +2,7 @@
 struct GLFWwindow;
 
 namespace orbit {
+class OrbitCamera;
 class Overlay {
     bool vsync_ = true;
 public:
@@ -9,6 +10,8 @@ public:
     ~Overlay();
     Overlay(const Overlay&) = delete;
     Overlay& operator=(const Overlay&) = delete;
-    void draw();
+    bool atmosphere = true;
+    void begin(OrbitCamera& camera);
+    void finish();
 };
 }

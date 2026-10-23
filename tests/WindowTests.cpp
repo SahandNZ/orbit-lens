@@ -1,3 +1,6 @@
+#include "rendering/Earth.hpp"
+#include <fstream>
+#include <vector>
 #include "rendering/Window.hpp"
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -25,4 +28,31 @@ TEST(Window, CreatesCoreContextAndRendersToBackBuffer) {
     EXPECT_FALSE(window.closing());
     glfwSetWindowShouldClose(window.native(), GLFW_TRUE);
     EXPECT_TRUE(window.closing());
+}
+
+TEST(Earth, TexturedGlobeAgainstDarkSky) {
+    orbit::Window window(false);
+    orbit::Earth earth;
+    orbit::OrbitCamera camera;
+    constexpr int w = 800, h = 500;
+    glViewport(0, 0, w, h);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    earth.draw(camera, {w, h}, true);
+    std::vector<unsigned char> pixels(w*h*3);
+    glReadPixels(0, 0, w, h, GL_BGR, GL_UNSIGNED_BYTE, pixels.data());
+    ASSERT_EQ(glGetError(), GL_NO_ERROR);
+    double center{}, sky{};
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const auto green = pixels[(y*w+x)*3+1];
+            if (x < 100) sky += green;
+            if (x >= 350 && x < 450 && y >= 200 && y < 300) center += green;
+        }
+    }
+    EXPECT_LT(sky / (100*h), 10);
+    EXPECT_GT(center / 10000, 25);
+    std::array<unsigned char, 18> header{0,0,2,0,0,0,0,0,0,0,0,0,w%256,w/256,h%256,h/256,24,0};
+    std::ofstream frame("preview.tga", std::ios::binary);
+    frame.write(reinterpret_cast<const char*>(header.data()), header.size());
+    frame.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
 }

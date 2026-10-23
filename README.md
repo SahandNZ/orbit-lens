@@ -1,8 +1,19 @@
 # OrbitLens
 
-A C++20 desktop GPS orbit simulator in development. Phase 1 provides an OpenGL
-4.1 Core window and a Dear ImGui diagnostic overlay. See [ROADMAP.md](ROADMAP.md)
-for the architecture, validation plan and upcoming features.
+A C++20 desktop GPS orbit simulator in development. Phase 2 adds an interactive Earth,
+a smoothed orbit camera and GLSL daylight shading. Drag to rotate, scroll to
+zoom and press R to reset. View controls the atmospheric rim and vertical sync.
+The solar direction is fixed, stars are decorative and the globe is spherical.
+Satellite propagation, Live and Replay are planned in [ROADMAP.md](ROADMAP.md).
+
+![OpenGL framebuffer preview](docs/earth.png)
+
+## Credits
+
+The [NASA WorldWind Blue Marble texture](https://github.com/NASAWorldWind/WebWorldWind/blob/develop/images/BMNG_world.topo.bathy.200405.3.2048x1024.jpg)
+shows May 2004 at 2048 × 1024. Credit NASA Earth Observatory, Blue Marble Next Generation.
+The JPEG decoder is [stb_image](https://github.com/nothings/stb/blob/f0569113c93ad095470c54bf34a17b36646bbbb5/stb_image.h)
+with license terms in the header.
 
 ## Build and run on macOS
 
@@ -28,14 +39,17 @@ directory when changing architecture. On Apple Silicon use a native arm64 shell.
 
 ## Checks
 
-Both tests need a logged-in graphical session even though the windows are
-hidden. The desktop test checks the context profile, pixel readback and close
-flag. The startup test runs the application for three frames and checks GL errors.
+The geometry suite checks triangle winding, the texture seam, camera limits
+and reset without opening a window. The desktop and startup tests need a
+graphical login even though their windows are hidden. They check pixel readback,
+the rendered globe, context profile, close flag and three frames with ImGui.
+The desktop test writes preview.tga in the build directory. Run the executable
+with the source tree present because shaders and assets use build-time paths.
 
-For a manual check, resize the window and confirm that the logo remains centered
-and the toolbar reports framebuffer pixels. Toggle View > Vertical sync, minimize
-and restore the window, then press Escape to quit. FPS is diagnostic only.
+For manual review, resize the window, drag across the seam and near both poles,
+zoom, reset and verify that menu interaction leaves the camera still. Press
+Escape to quit. The toolbar displays framebuffer dimensions and frame rate.
 
-Phase 1 passed both automated tests on macOS 15.8.3, x86_64, Apple Clang 17,
-CMake 4.4.4 and Intel Iris Plus Graphics 645. A restricted session without macOS
-window services timed out. Visual review and native arm64 validation remain open.
+Phase 2 passed all three CTest suites on macOS 15.8.3, x86_64, Apple Clang 17,
+CMake 4.4.4 and Intel Iris Plus Graphics 645. Native arm64 validation and
+interactive input review remain open.

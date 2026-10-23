@@ -4,3 +4,4 @@
 .DS_Store
 CMakeUserPresets.json
 imgui.ini
+/preview.tga
