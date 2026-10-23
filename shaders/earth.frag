@@ -12,12 +12,31 @@ in vec3 surfaceColor;
 uniform bool atmosphere;
 uniform vec3 sun;
 uniform vec4 footprint;
+uniform vec4 beamEnds;
+uniform float beamRadius;
 const vec3 air = vec3(0.12, 0.45, 1.0);
 
 float hash(vec2 p) {
     vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
+}
+
+// Draw before the spacecraft pass so the bus and solar panels occlude the light.
+vec3 sensorLight() {
+    if (beamRadius <= 0.0) return vec3(0.0);
+    vec2 delta = beamEnds.zw - beamEnds.xy;
+    vec2 relative = gl_FragCoord.xy - beamEnds.xy;
+    float t = clamp(dot(relative, delta) / max(dot(delta, delta), 1.0), 0.0, 1.0);
+    float scale = resolution.y / 760.0;
+    float d = length(relative - t * delta) / scale;
+    float hit = length(gl_FragCoord.xy - beamEnds.zw) / scale;
+    float spread = beamRadius * t / scale;
+    vec3 gold = vec3(1.0, 0.37, 0.045);
+    vec3 core = vec3(1.0, 0.93, 0.60);
+    float cone = 1.0 - smoothstep(0.0, max(spread, 1.0), d);
+    return core * (exp(-0.70 * d*d) + exp(-0.045 * hit*hit))
+         + gold * (0.85 * exp(-0.19 * d) + 0.75 * exp(-0.075 * hit) + 0.26 * cone);
 }
 
 void main() {
@@ -38,7 +57,7 @@ void main() {
         float stars = pow(hash(cell + 7.0), 4.0) * exp(-dot(delta, delta) * 1700.0);
         vec3 space = vec3(0.008, 0.014, 0.03) + vec3(0.66, 0.74, 0.82) * stars;
         if (atmosphere && dot(eye, ray) < 0.0) space += air * day * 0.75 * exp(-height * 82.0);
-        color = vec4(space, 1);
+        color = vec4(space + sensorLight(), 1);
         return;
     }
     vec3 n = normalize(world);
@@ -56,5 +75,5 @@ void main() {
         rgb = mix(rgb, amber, 0.27 * smoothstep(-pixel, pixel, edge));
         rgb = mix(rgb, amber, 1.0 - smoothstep(0.35, 1.25, abs(edge) / pixel));
     }
-    color = vec4(rgb, 1);
+    color = vec4(rgb + sensorLight(), 1);
 }

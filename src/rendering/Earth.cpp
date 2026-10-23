@@ -121,6 +121,24 @@ void Earth::draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere, gl
     glUniform3fv(uniform("sun"), 1, glm::value_ptr(sun));
     glUniform4f(uniform("footprint"), footprint.axis.x, footprint.axis.y, footprint.axis.z,
                 footprint.halfAngle > 0 ? float(std::cos(footprint.halfAngle)) : 2.f);
+    // Bridge the metre-scale bus and the Earth-radius pass in framebuffer coordinates.
+    const auto modelVP = camera.modelViewProjection(float(size.x) / size.y);
+    float beamRadius = 0;
+    if (camera.detail() && footprint.halfAngle > 0) {
+        const auto emitter = modelVP * glm::vec4(-1.17f, 0, 0, 1);
+        const auto impact = vp * glm::vec4(glm::vec3(footprint.axis), 1);
+        if (impact.w > 0.01f && emitter.w > 0) {
+            auto pixel = [size](glm::vec4 clip) {
+                return (glm::vec2(clip) / clip.w + 1.f) * 0.5f * glm::vec2(size);
+            };
+            const auto from = pixel(emitter), to = pixel(impact);
+            glUniform4f(uniform("beamEnds"), from.x, from.y, to.x, to.y);
+            beamRadius = .5f * size.y * glm::length(glm::vec3(glm::transpose(vp)[1])) *
+                         float(std::sin(footprint.halfAngle)) /
+                         (glm::length(camera.eye()) - float(std::cos(footprint.halfAngle)));
+        }
+    }
+    glUniform1f(uniform("beamRadius"), beamRadius);
     glUniform2f(uniform("resolution"), size.x, size.y);
     glUniform1i(uniform("atmosphere"), atmosphere);
     glDisable(GL_DEPTH_TEST);
@@ -135,8 +153,7 @@ void Earth::draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere, gl
         glClear(GL_DEPTH_BUFFER_BIT);
         glBindVertexArray(gpu_.model);
         glUniform1i(uniform("spacecraft"), true);
-        const auto transform = camera.modelViewProjection(float(size.x) / size.y);
-        glUniformMatrix4fv(uniform("viewProjection"), 1, GL_FALSE, glm::value_ptr(transform));
+        glUniformMatrix4fv(uniform("viewProjection"), 1, GL_FALSE, glm::value_ptr(modelVP));
         glDrawArrays(GL_TRIANGLES, 0, modelCount_);
     }
     glDisable(GL_CULL_FACE);

@@ -19,7 +19,8 @@ satellite icons and paths. The orbital engine has no window or graphics dependen
   Back to Earth returns to the constellation. Track follows the selected PRN.
 - Simulated FOV shows a hypothetical camera footprint in orange. Focus centres
   it. Adjust the full cone angle from 2 to 24 degrees. This is an educational
-  overlay, not GPS imaging data. Layers toggles overlays and vertical sync.
+  overlay, not GPS imaging data. In close-up, a stylized beam links the bus
+  to the footprint centre. Simulated FOV switches both effects on and off. Layers toggles overlays and vertical sync.
 - Visible filters the fleet by the observer mask. Select the Observer tab for
   ground controls, sight lines and the interactive skyplot.
 

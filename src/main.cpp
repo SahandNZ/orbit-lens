@@ -18,7 +18,8 @@ int main(int argc, char** argv) try {
     const bool closeup = argc == 2 && std::string_view(argv[1]) == "--capture-closeup";
     const bool model = argc == 2 && std::string_view(argv[1]) == "--capture-model";
     const bool actual = argc == 2 && std::string_view(argv[1]) == "--capture-scale";
-    const bool capture = actual || model || closeup || (argc == 2 && std::string_view(argv[1]) == "--capture");
+    const bool capture =
+        actual || model || closeup || (argc == 2 && std::string_view(argv[1]) == "--capture");
     std::ifstream file(argc > 1 && !smoke && !bench && !capture ? argv[1] : ORBIT_ROOT "/data/gps.yuma");
     const auto fleet = orbit::parseYuma(file, 2450);
     orbit::Constellation scene;
@@ -28,7 +29,8 @@ int main(int argc, char** argv) try {
     orbit::Window window(!smoke && !bench && !capture);
     orbit::Overlay overlay(window.native());
     orbit::OrbitCamera camera;
-    if (actual) camera.toggleScale();
+    if (actual)
+        camera.toggleScale();
     if (closeup) {
         camera.zoom(1000);
         camera.update(2);
@@ -80,10 +82,9 @@ int main(int argc, char** argv) try {
         overlay.panels(scene, camera, fleet, clock.gps);
         scene.draw(camera, fleet, clock.gps);
         const auto footprint =
-            scene.showFootprint && !camera.detail()
-                ? orbit::Footprint::nadir(fleet.at(scene.selected).position(clock.gps),
-                                          glm::radians(double(scene.fovDegrees)))
-                : orbit::Footprint{};
+            scene.showFootprint ? orbit::Footprint::nadir(fleet.at(scene.selected).position(clock.gps),
+                                                          glm::radians(double(scene.fovDegrees)))
+                                : orbit::Footprint{};
         earth.draw(camera, size, overlay.atmosphere, orbit::sunlight(clock.gps), footprint);
         overlay.finish();
         if (capture && remaining == 1)

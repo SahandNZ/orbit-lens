@@ -89,3 +89,30 @@ TEST(Constellation, PicksFrontMarkerAndRejectsOccludedMarker) {
             EXPECT_EQ(scene.selected, 3u);
     }
 }
+
+TEST(Earth, SensorBeamReachesNadirAndSwitchesOff) {
+    orbit::Window window(false);
+    orbit::Earth earth;
+    orbit::OrbitCamera camera;
+    const glm::dvec3 satellite{4.16 * orbit::radius, 0, 0};
+    camera.inspect(true);
+    camera.follow(satellite);
+    const auto footprint = orbit::Footprint::nadir(satellite, glm::radians(12.));
+    const glm::ivec2 size{800, 500};
+    glViewport(0, 0, size.x, size.y);
+    auto clip = camera.viewProjection(1.6f) * glm::vec4(footprint.axis, 1);
+    auto hit = (glm::vec2(clip) / clip.w + 1.f) * glm::vec2(size) * .5f;
+    auto sample = [&](orbit::Footprint sensor) {
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        earth.draw(camera, size, false, {-1, 0, 0}, sensor);
+        std::array<GLubyte, 4> pixel{};
+        glReadPixels(int(hit.x), int(hit.y), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        EXPECT_EQ(glGetError(), GL_NO_ERROR);
+        return pixel;
+    };
+    auto lit = sample(footprint);
+    auto dark = sample({});
+    EXPECT_GT(lit[0], 230);
+    EXPECT_GT(lit[1], 200);
+    EXPECT_LT(dark[0], 50);
+}
