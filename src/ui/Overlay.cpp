@@ -1,3 +1,4 @@
+#include "rendering/Earth.hpp"
 #include "Controls.hpp"
 #include "camera/OrbitCamera.hpp"
 #include "Overlay.hpp"
@@ -13,20 +14,28 @@ Overlay::Overlay(GLFWwindow* window) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
-#ifdef __APPLE__
+    auto& io = ImGui::GetIO();
     float scale = 1;
     glfwGetWindowContentScale(window, &scale, nullptr);
-    ImGui::GetIO().Fonts->AddFontFromFileTTF("/System/Library/Fonts/Menlo.ttc", 14 * scale);
-    ImGui::GetIO().Fonts->AddFontFromFileTTF("/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-                                             18 * scale);
-    ImGui::GetIO().FontGlobalScale = 1 / scale;
-#endif
+    scale = std::max(scale, 1.f);
+    ImFontConfig config;
+    config.OversampleH = 3;
+    io.Fonts->AddFontFromFileTTF(ORBIT_ROOT "/assets/fonts/Lato-Regular.ttf", 17 * scale, &config);
+    static const ImWchar glyphs[] = {0xe000, 0xfaff, 0};
+    ImFontConfig icons;
+    icons.MergeMode = true;
+    icons.PixelSnapH = true;
+    icons.GlyphOffset.y = 2 * scale;
+    io.Fonts->AddFontFromFileTTF(ORBIT_ROOT "/assets/fonts/Tabler.ttf", 18 * scale, &icons, glyphs);
+    io.Fonts->AddFontFromFileTTF(ORBIT_ROOT "/assets/fonts/Lato-Bold.ttf", 21 * scale, &config);
+    io.Fonts->AddFontFromFileTTF(ORBIT_ROOT "/assets/fonts/Lato-Bold.ttf", 14 * scale, &config);
+    io.FontGlobalScale = 1 / scale;
     ImGui::StyleColorsDark();
     auto& style = ImGui::GetStyle();
     style.Colors[ImGuiCol_MenuBarBg] = {0.055f, 0.09f, 0.14f, 1};
     style.Colors[ImGuiCol_CheckMark] = {0.2f, 0.84f, 0.96f, 1};
     style.FramePadding = {8, 7};
-    style.ItemSpacing = {7, 6};
+    style.ItemSpacing = {7, 5};
     style.PopupRounding = 7;
     style.ScrollbarSize = 7;
     style.GrabMinSize = 11;
@@ -38,9 +47,9 @@ Overlay::Overlay(GLFWwindow* window) {
     style.Colors[ImGuiCol_ButtonActive] = {.1f, .42f, .53f, 1};
     style.Colors[ImGuiCol_Separator] = {.14f, .22f, .30f, 1};
     style.Colors[ImGuiCol_HeaderHovered] = {.11f, .23f, .33f, 1};
-    style.WindowPadding = {14, 12};
-    style.WindowRounding = 6;
-    style.FrameRounding = 6;
+    style.WindowPadding = {15, 13};
+    style.WindowRounding = 11;
+    style.FrameRounding = 7;
     style.Colors[ImGuiCol_WindowBg] = {.033f, .065f, .105f, .97f};
     style.Colors[ImGuiCol_Border] = {.14f, .24f, .32f, .65f};
     style.Colors[ImGuiCol_FrameBg] = {.08f, .145f, .21f, 1};
@@ -64,69 +73,14 @@ Overlay::~Overlay() {
     ImGui::DestroyContext();
 }
 
-void Overlay::begin(OrbitCamera& camera, Constellation& scene) {
+void Overlay::begin(OrbitCamera& camera, Constellation& scene, Earth* earth) {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
     const auto& io = ImGui::GetIO();
-    ui::panel("Toolbar", {0, 0}, {io.DisplaySize.x, 54});
-    auto* draw = ImGui::GetWindowDrawList();
-    draw->AddCircle({30, 27}, 10, IM_COL32(73, 221, 255, 255), 40, 1.6f);
-    draw->AddEllipse({30, 27}, {17, 5}, IM_COL32(110, 181, 225, 255), -.55f, 40, 1.4f);
-    draw->AddCircleFilled({44, 18}, 3, IM_COL32(255, 171, 72, 255));
-    ImGui::SetCursorPos({56, 18});
-    ui::heading("OrbitLens");
-    ImGui::SetCursorPos({158, 12});
-    if (ui::button("Layers  +", 94, ImGui::IsPopupOpen("Layers")))
-        ImGui::OpenPopup("Layers");
-    ImGui::SetNextWindowPos({158, 48});
-    if (ImGui::BeginPopup("Layers")) {
-        ImGui::TextDisabled("DISPLAY");
-        ImGui::MenuItem("Orbit paths", nullptr, &scene.paths);
-        ImGui::MenuItem("Satellite IDs", nullptr, &scene.labels);
-        ImGui::MenuItem("Simulated FOV", nullptr, &scene.showFootprint);
-        ImGui::MenuItem("Sight lines", nullptr, &scene.lines);
-        ImGui::MenuItem("Atmosphere", nullptr, &atmosphere);
-        ImGui::Separator();
-        ImGui::MenuItem("Side panels", nullptr, &scene.panels);
-        if (ImGui::MenuItem("Vertical sync", nullptr, &vsync_))
-            glfwSwapInterval(vsync_ ? 1 : 0);
-        ImGui::EndPopup();
-    }
-    ImGui::SameLine();
-    if (ui::button("Panels", 74, scene.panels))
-        scene.panels = !scene.panels;
-    ImGui::SameLine(365);
-    if (ui::button("Reset view", 105)) {
-        scene.track = false;
-        camera.reset();
-    }
-    ImGui::SetItemTooltip("Restore rotation and zoom (R)");
-    ImGui::SameLine();
-    if (ui::button("Reset rotation", 134)) {
-        scene.track = false;
-        camera.resetRotation();
-    }
-    ImGui::SetItemTooltip("Restore the starting angle and keep zoom");
-    ImGui::SameLine();
-    if (ui::button("Reset zoom", 105))
-        camera.resetZoom();
-    ImGui::SetItemTooltip("Restore camera distance and keep orientation");
-    ImGui::SetCursorPos({io.DisplaySize.x - 222, 12});
-    if (camera.detail()) {
-        if (ui::button("Back to Earth", 126, true))
-            camera.inspect(false);
-    } else {
-        if (ui::button("True scale", 126, camera.trueScale()))
-            camera.toggleScale();
-        ImGui::SetItemTooltip("Orbit distances: %s. Satellite symbols remain enlarged.",
-                              camera.trueScale() ? "actual" : "38% of actual");
-    }
-    ImGui::SetCursorPos({io.DisplaySize.x - 85, 20});
-    ImGui::TextColored(ui::cyan, "%4.0f FPS", io.Framerate);
-    ImGui::End();
+    toolbar(camera, scene, earth);
     if (!io.WantCaptureMouse && io.DisplaySize.y > 0) {
-        if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
+        if (ImGui::IsMouseDragging(ImGuiMouseButton_Left))
             camera.drag(io.MouseDelta.x / io.DisplaySize.y, io.MouseDelta.y / io.DisplaySize.y);
         camera.zoom(io.MouseWheel);
     }

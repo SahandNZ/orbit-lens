@@ -12,6 +12,16 @@ class OrbitCamera {
     static constexpr glm::vec3 closeHome{0.19f, 0.22f, 19.f};
     glm::vec3 pose_ = home, target_ = home;
     bool actual_ = false, detail_ = false;
+    glm::vec2 offset_{};
+    float fit_ = 1;
+    glm::mat4 projection(float aspect, float nearPlane) const {
+        auto m = glm::perspective(glm::radians(47.f), aspect, nearPlane, 100.f);
+        m[0][0] *= fit_;
+        m[1][1] *= fit_;
+        m[2][0] = -offset_.x;
+        m[2][1] = -offset_.y;
+        return m;
+    }
     glm::vec3 satellite_{};
     glm::mat3 localToEarth_{1};
     glm::vec3 initial() const {
@@ -26,6 +36,10 @@ class OrbitCamera {
 
   public:
     static constexpr float minimumDistance = 2.3f;
+    void frame(glm::vec2 offset, float fit) {
+        offset_ = offset;
+        fit_ = std::clamp(fit, .25f, 1.f);
+    }
     bool detail() const { return detail_; }
     bool trueScale() const { return actual_; }
     double orbitScale() const { return actual_ ? 1. : .38; }
@@ -84,10 +98,10 @@ class OrbitCamera {
         const auto view = detail_
                               ? glm::lookAt(eye(), eye() - localToEarth_ * direction(), localToEarth_[2])
                               : glm::lookAt(eye(), glm::vec3(0), glm::vec3(0, 0, 1));
-        return glm::perspective(glm::radians(47.f), aspect, .01f, 100.f) * view;
+        return projection(aspect, .01f) * view;
     }
     glm::mat4 modelViewProjection(float aspect) const {
-        return glm::perspective(glm::radians(47.f), aspect, .1f, 100.f) *
+        return projection(aspect, .1f) *
                glm::lookAt(pose_.z * direction(), glm::vec3(0), glm::vec3(0, 0, 1));
     }
 };

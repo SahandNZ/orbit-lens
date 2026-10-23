@@ -8,14 +8,25 @@ add_library(orbit_engine src/orbital/Gps.cpp)
 target_include_directories(orbit_engine PUBLIC src)
 target_compile_features(orbit_engine PUBLIC cxx_std_20)
 target_link_libraries(orbit_engine PUBLIC glm::glm)
-add_library(orbit_desktop src/rendering/Window.cpp src/ui/Overlay.cpp src/ui/Timeline.cpp src/ui/Inspector.cpp
-  src/rendering/Constellation.cpp src/rendering/Earth.cpp src/rendering/Image.cpp)
+find_package(CURL REQUIRED)
+add_library(orbit_desktop
+  src/weather/Gibs.cpp
+  src/rendering/Weather.cpp
+  src/rendering/Stars.cpp
+  src/rendering/Window.cpp
+  src/rendering/Constellation.cpp
+  src/rendering/Earth.cpp
+  src/rendering/Image.cpp
+  src/ui/Overlay.cpp
+  src/ui/Toolbar.cpp
+  src/ui/Timeline.cpp
+  src/ui/Inspector.cpp)
 target_include_directories(orbit_desktop SYSTEM PRIVATE third_party)
 target_compile_definitions(orbit_desktop PRIVATE ORBIT_ROOT="${PROJECT_SOURCE_DIR}")
 target_include_directories(orbit_desktop PUBLIC src)
 target_compile_features(orbit_desktop PUBLIC cxx_std_20)
 target_compile_definitions(orbit_desktop PUBLIC GLFW_INCLUDE_NONE)
-target_link_libraries(orbit_desktop PUBLIC orbit_engine glfw glad_gl imgui glm::glm)
+target_link_libraries(orbit_desktop PRIVATE CURL::libcurl PUBLIC orbit_engine glfw glad_gl imgui glm::glm)
 add_executable(OrbitLens src/main.cpp)
 target_compile_definitions(OrbitLens PRIVATE ORBIT_ROOT="${PROJECT_SOURCE_DIR}")
 target_link_libraries(OrbitLens PRIVATE orbit_desktop)

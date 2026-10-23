@@ -8,26 +8,37 @@
 namespace orbit {
 void Overlay::timeline(Clock& clock) {
     const auto& io = ImGui::GetIO();
-    ui::panel("Timeline", {0, io.DisplaySize.y - 88}, {io.DisplaySize.x, 88});
-    if (ui::button("Live", 65, clock.live)) {
+    ui::panel("Timeline", {0, io.DisplaySize.y - 96}, {io.DisplaySize.x, 96});
+    if (ui::button("Live", 83, clock.live, icon::broadcast)) {
         clock.live = true;
         clock.paused = false;
         clock.gps = nowGps();
     }
     ImGui::SameLine();
-    if (ui::button("Replay", 80, !clock.live)) {
+    if (ui::button("Replay", 94, !clock.live, icon::refresh)) {
         clock.reset();
         clock.paused = false;
     }
     ImGui::SameLine();
-    if (ui::button(clock.paused ? "Play" : "Pause", 76) ||
+    if (ui::button("##previous", 36, false, icon::player_skip_back))
+        clock.seek(clock.gps - 60);
+    ImGui::SetItemTooltip("Back 1 minute");
+    ImGui::SameLine();
+    if (ui::button("##transport", 48, false,
+                   clock.paused ? icon::player_play_filled : icon::player_pause_filled, true) ||
         (!io.WantCaptureKeyboard && ImGui::IsKeyPressed(ImGuiKey_Space)))
         clock.toggle();
+    ImGui::SetItemTooltip("Play or pause (Space)");
     ImGui::SameLine();
-    if (ui::button("Reset time", 98))
+    if (ui::button("##next", 36, false, icon::player_skip_forward))
+        clock.seek(clock.gps + 60);
+    ImGui::SetItemTooltip("Forward 1 minute");
+    ImGui::SameLine();
+    if (ui::button("##resetTime", 36, false, icon::clock))
         clock.reset();
+    ImGui::SetItemTooltip("Reset simulation time");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(96);
+    ImGui::SetNextItemWidth(90);
     char rate[32];
     std::snprintf(rate, sizeof rate, "%+.0fx", clock.live ? 1 : clock.speed);
     if (ImGui::BeginCombo("##speed", rate)) {
@@ -45,20 +56,20 @@ void Overlay::timeline(Clock& clock) {
     char time[48]{};
     if (auto t = std::gmtime(&stamp))
         std::strftime(time, sizeof time, "%Y-%m-%d  %H:%M:%S GPS", t);
-    ImGui::SetCursorPos({480, 20});
+    ImGui::SetCursorPos({500, 21});
     const auto color = clock.live ? ui::green : clock.paused ? ui::amber : ui::cyan;
     ui::dot(color);
     ImGui::TextColored(color, "%s", clock.live ? "LIVE" : clock.paused ? "PAUSED" : "REPLAY");
-    ImGui::SameLine(568);
+    ImGui::SameLine(590);
     ImGui::TextUnformatted(time);
     double days = (clock.gps - clock.epoch) / 86400.;
-    ImGui::SetCursorPos({io.DisplaySize.x - 197, 20});
+    ImGui::SetCursorPos({io.DisplaySize.x - 166, 21});
     ImGui::TextColored(std::abs(days) > 7 ? ui::amber : ImVec4(.6f, .72f, .84f, 1),
                        std::abs(days) > 7 ? "OUT OF RANGE  %+.1f d" : "YUMA   /   ToA %+.1f d", days);
-    ImGui::SetCursorPos({14, 53});
+    ImGui::SetCursorPos({16, 59});
     ImGui::TextDisabled("-7 d");
     ImGui::SameLine();
-    const float width = io.DisplaySize.x - 110;
+    const float width = io.DisplaySize.x - 102;
     auto start = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("##timeline", {width, 20});
     const float t = std::clamp((io.MousePos.x - start.x) / width, 0.f, 1.f);

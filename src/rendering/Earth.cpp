@@ -106,13 +106,14 @@ Earth::Earth() {
 }
 
 void Earth::draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere, glm::vec3 sun,
-                 Footprint footprint) const {
+                 Footprint footprint, double gps) const {
     const auto vp = camera.viewProjection(float(size.x) / size.y);
     const auto uniform = [this](const char* name) { return glGetUniformLocation(gpu_.program, name); };
     glUseProgram(gpu_.program);
     glBindVertexArray(gpu_.vao);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gpu_.texture);
+    weather.bind(gpu_.program);
     glUniform1i(uniform("spacecraft"), false);
     glUniform1i(uniform("surfaceMap"), 0);
     glUniformMatrix4fv(uniform("viewProjection"), 1, GL_FALSE, glm::value_ptr(vp));
@@ -121,34 +122,40 @@ void Earth::draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere, gl
     glUniform3fv(uniform("sun"), 1, glm::value_ptr(sun));
     glUniform4f(uniform("footprint"), footprint.axis.x, footprint.axis.y, footprint.axis.z,
                 footprint.halfAngle > 0 ? float(std::cos(footprint.halfAngle)) : 2.f);
-    // Bridge the metre-scale bus and the Earth-radius pass in framebuffer coordinates.
-    const auto modelVP = camera.modelViewProjection(float(size.x) / size.y);
-    float beamRadius = 0;
-    if (camera.detail() && footprint.halfAngle > 0) {
-        const auto emitter = modelVP * glm::vec4(-1.17f, 0, 0, 1);
-        const auto impact = vp * glm::vec4(glm::vec3(footprint.axis), 1);
-        if (impact.w > 0.01f && emitter.w > 0) {
-            auto pixel = [size](glm::vec4 clip) {
-                return (glm::vec2(clip) / clip.w + 1.f) * 0.5f * glm::vec2(size);
-            };
-            const auto from = pixel(emitter), to = pixel(impact);
-            glUniform4f(uniform("beamEnds"), from.x, from.y, to.x, to.y);
-            beamRadius = .5f * size.y * glm::length(glm::vec3(glm::transpose(vp)[1])) *
-                         float(std::sin(footprint.halfAngle)) /
-                         (glm::length(camera.eye()) - float(std::cos(footprint.halfAngle)));
-        }
-    }
-    glUniform1f(uniform("beamRadius"), beamRadius);
+    glUniform1i(uniform("cone"), false);
     glUniform2f(uniform("resolution"), size.x, size.y);
     glUniform1i(uniform("atmosphere"), atmosphere);
     glDisable(GL_DEPTH_TEST);
     glUniform1i(uniform("sky"), true);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    if (showStars)
+        stars.draw(gpu_.program, vp, gps);
+    glBindVertexArray(gpu_.vao);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glUniform1i(uniform("sky"), false);
     glDrawElements(GL_TRIANGLES, count_, GL_UNSIGNED_INT, nullptr);
     if (camera.detail()) {
+        const auto modelVP = camera.modelViewProjection(float(size.x) / size.y);
+        if (footprint.halfAngle > 0) {
+            // Project the local aperture into the same clip space as the Earth rim.
+            auto aperture = modelVP * glm::vec4(-1.17f, 0, 0, 1);
+            aperture /= aperture.w;
+            aperture.z = 0.f;
+            constexpr int segments = 192;
+            glUniform4fv(uniform("emitter"), 1, glm::value_ptr(aperture));
+            glUniform1f(uniform("segments"), segments);
+            glUniform1i(uniform("cone"), true);
+            glDisable(GL_CULL_FACE);
+            glDepthMask(GL_FALSE);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDrawArrays(GL_TRIANGLE_FAN, 0, segments + 2);
+            glDisable(GL_BLEND);
+            glDepthMask(GL_TRUE);
+            glEnable(GL_CULL_FACE);
+            glUniform1i(uniform("cone"), false);
+        }
         // Separate local depth pass avoids subtracting nearly equal ECEF coordinates.
         glClear(GL_DEPTH_BUFFER_BIT);
         glBindVertexArray(gpu_.model);

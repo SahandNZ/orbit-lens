@@ -3,9 +3,11 @@
 #include "orbital/Gps.hpp"
 #include "camera/OrbitCamera.hpp"
 #include <imgui.h>
+#include <optional>
 
 namespace orbit {
 struct Constellation {
+    std::optional<size_t> pressedOrbit;
     Observer observer;
     bool inspectRequested = false;
     bool showFootprint = true;

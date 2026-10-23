@@ -7,39 +7,34 @@ uniform vec3 eye;
 uniform vec2 resolution;
 uniform mat4 inverseVP;
 uniform bool sky;
+uniform bool stars;
+uniform bvec3 weather;
+uniform sampler2D currentMap;
+uniform sampler2D previousMap;
+uniform sampler2D rainMap;
 uniform bool spacecraft;
 in vec3 surfaceColor;
 uniform bool atmosphere;
 uniform vec3 sun;
 uniform vec4 footprint;
-uniform vec4 beamEnds;
-uniform float beamRadius;
+uniform bool cone;
+noperspective in vec3 coneCoord;
 const vec3 air = vec3(0.12, 0.45, 1.0);
 
-float hash(vec2 p) {
-    vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
-// Draw before the spacecraft pass so the bus and solar panels occlude the light.
-vec3 sensorLight() {
-    if (beamRadius <= 0.0) return vec3(0.0);
-    vec2 delta = beamEnds.zw - beamEnds.xy;
-    vec2 relative = gl_FragCoord.xy - beamEnds.xy;
-    float t = clamp(dot(relative, delta) / max(dot(delta, delta), 1.0), 0.0, 1.0);
-    float scale = resolution.y / 760.0;
-    float d = length(relative - t * delta) / scale;
-    float hit = length(gl_FragCoord.xy - beamEnds.zw) / scale;
-    float spread = beamRadius * t / scale;
-    vec3 gold = vec3(1.0, 0.37, 0.045);
-    vec3 core = vec3(1.0, 0.93, 0.60);
-    float cone = 1.0 - smoothstep(0.0, max(spread, 1.0), d);
-    return core * (exp(-0.70 * d*d) + exp(-0.045 * hit*hit))
-         + gold * (0.85 * exp(-0.19 * d) + 0.75 * exp(-0.075 * hit) + 0.26 * cone);
-}
-
 void main() {
+    if (stars) {
+        vec2 d = gl_PointCoord - 0.5;
+        color = vec4(surfaceColor * exp(-24.0*dot(d,d)),1.0);
+        return;
+    }
+    if (cone) {
+        // The cone is drawn as a translucent shell, with a soft silhouette.
+        float along = clamp(coneCoord.z, 0.0, 1.0);
+        float facing = abs(dot(coneCoord.xy / max(along, 1e-5), vec2(1,0)));
+        float highlight = pow(1.0 - min(facing, 1.0), 3.0);
+        color = vec4(1.0, 0.60 + highlight * 0.17, 0.18, 0.11 + 0.13*(1.0-along) + 0.21*highlight);
+        return;
+    }
     if (spacecraft) {
         color = vec4(surfaceColor, 1.0);
         return;
@@ -51,23 +46,31 @@ void main() {
         vec3 tangent = eye - ray * dot(eye, ray);
         float height = max(length(tangent) - 1.0, 0.0);
         float day = smoothstep(-0.14, 0.5, dot(tangent, sun));
-        vec2 grid = gl_FragCoord.xy / 36.0;
-        vec2 cell = floor(grid);
-        vec2 delta = fract(grid) - (0.1 + 0.8 * vec2(hash(cell), hash(cell + 13.0)));
-        float stars = pow(hash(cell + 7.0), 4.0) * exp(-dot(delta, delta) * 1700.0);
-        vec3 space = vec3(0.008, 0.014, 0.03) + vec3(0.66, 0.74, 0.82) * stars;
+        vec3 space = vec3(0.008,0.014,0.03);
         if (atmosphere && dot(eye, ray) < 0.0) space += air * day * 0.75 * exp(-height * 82.0);
-        color = vec4(space + sensorLight(), 1);
+        color = vec4(space, 1);
         return;
     }
     vec3 n = normalize(world);
     float mu = dot(n, sun);
     float daylight = smoothstep(-0.09, 0.13, mu);
     vec3 albedo = texture(surfaceMap, uv).rgb;
+    if (weather.y) {
+        vec4 data = texture(previousMap,uv);
+        albedo = mix(albedo,data.rgb,data.a);
+    }
+    if (weather.x) {
+        vec4 data = texture(currentMap,uv);
+        albedo = mix(albedo,data.rgb,data.a);
+    }
     vec3 lit = albedo * (0.009 + daylight * (0.15 + 0.95 * max(mu, 0.0)));
     float rim = 1.0 - max(dot(n, normalize(eye - world)), 0.0);
     if (atmosphere) lit += pow(air, vec3(2.2)) * pow(rim, 4.0) * daylight * 0.7;
     vec3 rgb = pow(lit, vec3(1.0 / 2.2));
+    if (weather.z) {
+        vec4 data = texture(rainMap,uv);
+        rgb = mix(rgb,pow(data.rgb,vec3(1./2.2)),.78*data.a);
+    }
     if (footprint.w <= 1.0) {
         float edge = dot(n, footprint.xyz) - footprint.w;
         float pixel = max(fwidth(edge), 1e-6);
@@ -75,5 +78,5 @@ void main() {
         rgb = mix(rgb, amber, 0.27 * smoothstep(-pixel, pixel, edge));
         rgb = mix(rgb, amber, 1.0 - smoothstep(0.35, 1.25, abs(edge) / pixel));
     }
-    color = vec4(rgb + sensorLight(), 1);
+    color = vec4(rgb, 1);
 }

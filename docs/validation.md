@@ -46,3 +46,18 @@ Changing the orbit display scale leaves these physical inputs unchanged.
 Compact-view sight lines are schematic. The close-up uses a local frame in
 metres and a generic bus with solar arrays. Its geometry, attitude and studio
 lighting are illustrative and shared across PRNs.
+
+## Sky and image layers
+
+The camera projects unit vectors with homogeneous w = 0, so camera translation
+does not shift the sky. A J2000 precession matrix and Greenwich mean sidereal
+time rotate the catalogue into ECEF. The tests check the meridian at the J2000
+UTC reference instant and after a quarter sidereal day. Catalogue B−V and
+magnitude map to display colours and brightness with a compressed dynamic range.
+
+The optional weather adapter queries the NASA GIBS EPSG:4326 WMS capabilities
+for the published default timestamps. Its global PNG layers use north at the
+top. The download and decode task returns raster data to the GL thread for
+upload. It has no dependency on the GPS engine. With weather disabled the app
+requires no network after building. Cloud imagery and precipitation are
+independent of the observer's line-of-sight mask.

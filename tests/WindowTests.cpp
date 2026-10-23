@@ -90,7 +90,7 @@ TEST(Constellation, PicksFrontMarkerAndRejectsOccludedMarker) {
     }
 }
 
-TEST(Earth, SensorBeamReachesNadirAndSwitchesOff) {
+TEST(Earth, ConeWidensTowardsTheFootprintAndSwitchesOff) {
     orbit::Window window(false);
     orbit::Earth earth;
     orbit::OrbitCamera camera;
@@ -102,17 +102,83 @@ TEST(Earth, SensorBeamReachesNadirAndSwitchesOff) {
     glViewport(0, 0, size.x, size.y);
     auto clip = camera.viewProjection(1.6f) * glm::vec4(footprint.axis, 1);
     auto hit = (glm::vec2(clip) / clip.w + 1.f) * glm::vec2(size) * .5f;
-    auto sample = [&](orbit::Footprint sensor) {
+    auto middle = glm::mix(glm::vec2(size) * .5f, hit, .5f);
+    auto side = glm::normalize(glm::vec2(hit.y - size.y * .5f, size.x * .5f - hit.x));
+    auto sample = [&](orbit::Footprint sensor, glm::vec2 point) {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         earth.draw(camera, size, false, {-1, 0, 0}, sensor);
         std::array<GLubyte, 4> pixel{};
-        glReadPixels(int(hit.x), int(hit.y), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        glReadPixels(int(point.x), int(point.y), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
         EXPECT_EQ(glGetError(), GL_NO_ERROR);
         return pixel;
     };
-    auto lit = sample(footprint);
-    auto dark = sample({});
-    EXPECT_GT(lit[0], 230);
-    EXPECT_GT(lit[1], 200);
-    EXPECT_LT(dark[0], 50);
+    auto offAxis = middle + side * 20.f;
+    auto lit = sample(footprint, offAxis);
+    auto dark = sample({}, offAxis);
+    EXPECT_GT(int(lit[0]), int(dark[0]) + 25);
+    EXPECT_LT(sample(footprint, middle)[0], 220);
+    EXPECT_EQ(sample(footprint, middle + side * 60.f), sample({}, middle + side * 60.f));
+    EXPECT_EQ(sample(orbit::Footprint::nadir(satellite, glm::radians(3.)), offAxis), dark);
+}
+
+TEST(Constellation, SelectsVisiblePathOnReleaseButIgnoresDragAndHiddenPaths) {
+    orbit::Window window(false);
+    orbit::Overlay overlay(window.native());
+    orbit::OrbitCamera camera;
+    orbit::Constellation scene;
+    std::ifstream input(ORBIT_ROOT "/data/gps.yuma");
+    auto fleet = orbit::parseYuma(input, 2450);
+    fleet.resize(2);
+    const double time = fleet[1].epoch;
+    camera.follow(fleet[1].point(time, fleet[1].mean + orbit::tau / 4));
+    auto click = [&](float drag) {
+        for (bool press : {true, false}) {
+            overlay.begin(camera, scene);
+            auto& io = ImGui::GetIO();
+            io.MousePos = {io.DisplaySize.x / 2, io.DisplaySize.y / 2};
+            io.WantCaptureMouse = false;
+            io.MouseDown[0] = press;
+            io.MouseDownDuration[0] = press ? 0.f : -1.f;
+            io.MouseReleased[0] = !press;
+            io.MouseDragMaxDistanceSqr[0] = drag * drag;
+            scene.draw(camera, fleet, time);
+            overlay.finish();
+        }
+    };
+    scene.paths = false;
+    click(0);
+    EXPECT_EQ(scene.selected, 0u);
+    scene.paths = true;
+    click(25);
+    EXPECT_EQ(scene.selected, 0u);
+    click(0);
+    EXPECT_EQ(scene.selected, 1u);
+}
+
+TEST(Toolbar, SelectCloudsThenClearWithoutChangingCamera) {
+    orbit::Window window(false);
+    orbit::Overlay overlay(window.native());
+    orbit::OrbitCamera camera;
+    orbit::Constellation scene;
+    orbit::Earth earth;
+    auto start = camera.eye();
+    auto frame = [&](float x, float y, bool down) {
+        auto& io = ImGui::GetIO();
+        io.AddMousePosEvent(x, y);
+        io.AddMouseButtonEvent(0, down);
+        overlay.begin(camera, scene, &earth);
+        overlay.finish();
+    };
+    auto click = [&](float x, float y) {
+        frame(x, y, false);
+        frame(x, y, true);
+        frame(x, y, false);
+        frame(x, y, false);
+    };
+    click(300, 30);
+    click(450, 110);
+    EXPECT_TRUE(earth.weather.clouds);
+    click(305, 110);
+    EXPECT_FALSE(earth.weather.clouds);
+    EXPECT_EQ(start, camera.eye());
 }

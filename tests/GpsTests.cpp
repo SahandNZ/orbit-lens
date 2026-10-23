@@ -106,3 +106,16 @@ TEST(Footprint, NadirConeAndHorizon) {
     EXPECT_NEAR(Footprint::nadir(satellite, tau / 2).halfAngle, acos(.25), 1e-7);
     EXPECT_EQ(Footprint::nadir(satellite, 0).halfAngle, 0);
 }
+
+#include "simulation/Sky.hpp"
+TEST(Sky, EquatorialAxesAndJ2000GreenwichRotation) {
+    using namespace orbit;
+    EXPECT_LT(glm::distance(equatorial(6, 0), glm::dvec3(0, 1, 0)), 1e-12);
+    const double j2000 = 946728000. - gpsUnixEpoch + gpsMinusUtc;
+    auto meridian = equatorial(280.46061837 / 15., 0);
+    auto x = skyRotation(j2000) * glm::dvec4(meridian, 0);
+    EXPECT_NEAR(x.x, 1., 1e-10);
+    EXPECT_NEAR(x.y, 0., 1e-10);
+    auto west = skyRotation(j2000 + 86164.09 / 4) * glm::dvec4(meridian, 0);
+    EXPECT_NEAR(west.y, -1., 1e-6);
+}

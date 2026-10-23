@@ -12,32 +12,66 @@
 #include <iostream>
 #include <string_view>
 
+namespace {
+struct RunOptions {
+    std::string_view argument;
+    bool smoke() const { return argument == "--smoke-test"; }
+    bool benchmark() const { return argument == "--benchmark"; }
+    bool capture() const {
+        constexpr std::string_view modes[] = {"--capture",       "--capture-closeup", "--capture-model",
+                                              "--capture-scale", "--capture-weather", "--capture-small"};
+        return std::find(std::begin(modes), std::end(modes), argument) != std::end(modes);
+    }
+    bool interactive() const { return !smoke() && !benchmark() && !capture(); }
+    bool hasFile() const { return interactive() && !argument.empty(); }
+};
+
+void prepareWeather(orbit::Weather& weather) {
+    weather.clouds = true;
+    weather.rain = true;
+    weather.update();
+    while (weather.source.busy()) {
+        glfwWaitEventsTimeout(.1);
+        weather.update();
+    }
+    if (weather.failed)
+        throw std::runtime_error("Incomplete NASA weather capture");
+}
+
+size_t initialSelection(const std::vector<orbit::Satellite>& fleet, const orbit::OrbitCamera& camera,
+                        double gps) {
+    const auto axis = glm::normalize(glm::dvec3(camera.eye()));
+    auto score = [&](const auto& sat) { return glm::dot(axis, glm::normalize(sat.position(gps))); };
+    auto nearest = std::max_element(fleet.begin(), fleet.end(),
+                                    [&](const auto& a, const auto& b) { return score(a) < score(b); });
+    return size_t(nearest - fleet.begin());
+}
+} // namespace
+
 int main(int argc, char** argv) try {
-    const bool smoke = argc == 2 && std::string_view(argv[1]) == "--smoke-test";
-    const bool bench = argc == 2 && std::string_view(argv[1]) == "--benchmark";
-    const bool closeup = argc == 2 && std::string_view(argv[1]) == "--capture-closeup";
-    const bool model = argc == 2 && std::string_view(argv[1]) == "--capture-model";
-    const bool actual = argc == 2 && std::string_view(argv[1]) == "--capture-scale";
-    const bool capture =
-        actual || model || closeup || (argc == 2 && std::string_view(argv[1]) == "--capture");
-    std::ifstream file(argc > 1 && !smoke && !bench && !capture ? argv[1] : ORBIT_ROOT "/data/gps.yuma");
+    const RunOptions options{argc > 1 ? argv[1] : ""};
+    if (argc > 2 || (options.hasFile() && options.argument.starts_with("--")))
+        throw std::invalid_argument("Expected a single YUMA path or a supported diagnostic option");
+    const bool bench = options.benchmark(), capture = options.capture();
+    std::ifstream file(options.hasFile() ? argv[1] : ORBIT_ROOT "/data/gps.yuma");
     const auto fleet = orbit::parseYuma(file, 2450);
     orbit::Constellation scene;
-    if (!smoke && !bench && !capture && argc > 1) {
-        std::cout << "Loaded " << argv[1] << "\n";
-    }
-    orbit::Window window(!smoke && !bench && !capture);
+    orbit::Window window(options.interactive());
+    if (options.argument == "--capture-small")
+        glfwSetWindowSize(window.native(), 960, 650);
     orbit::Overlay overlay(window.native());
     orbit::OrbitCamera camera;
-    if (actual)
+    if (options.argument == "--capture-scale")
         camera.toggleScale();
-    if (closeup) {
+    if (options.argument == "--capture-closeup") {
         camera.zoom(1000);
         camera.update(2);
     }
     orbit::Earth earth;
+    if (options.argument == "--capture-weather")
+        prepareWeather(earth.weather);
     orbit::Clock clock(fleet.front().epoch);
-    if (argc > 1 && !smoke && !bench && !capture) {
+    if (options.hasFile()) {
         clock.reset();
         clock.paused = false;
     }
@@ -49,24 +83,14 @@ int main(int argc, char** argv) try {
         clock.seek(clock.epoch - 36000);
         clock.paused = capture;
     }
-    // Start with a footprint on the visible hemisphere.
-    const double initial = clock.live ? orbit::nowGps() : clock.gps;
-    const auto axis = glm::normalize(glm::dvec3(camera.eye()));
-    double best = -2;
-    for (size_t i = 0; i < fleet.size(); ++i) {
-        const auto score = glm::dot(axis, glm::normalize(fleet[i].position(initial)));
-        if (score > best) {
-            scene.selected = i;
-            best = score;
-        }
-    }
-    if (model)
+    scene.selected = initialSelection(fleet, camera, clock.live ? orbit::nowGps() : clock.gps);
+    if (options.argument == "--capture-model")
         camera.inspect(true);
     while (!window.closing()) {
         glfwPollEvents();
         const auto size = window.framebufferSize();
         if (size.x <= 0 || size.y <= 0) {
-            if (smoke || bench || capture)
+            if (!options.interactive())
                 return 1;
             glfwWaitEventsTimeout(0.1);
             continue;
@@ -74,7 +98,8 @@ int main(int argc, char** argv) try {
         glViewport(0, 0, size.x, size.y);
         glClearColor(0.024f, 0.043f, 0.078f, 1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        overlay.begin(camera, scene);
+        earth.weather.update();
+        overlay.begin(camera, scene, &earth);
         double now = glfwGetTime();
         clock.advance(now - previous, orbit::nowGps());
         previous = now;
@@ -85,7 +110,7 @@ int main(int argc, char** argv) try {
             scene.showFootprint ? orbit::Footprint::nadir(fleet.at(scene.selected).position(clock.gps),
                                                           glm::radians(double(scene.fovDegrees)))
                                 : orbit::Footprint{};
-        earth.draw(camera, size, overlay.atmosphere, orbit::sunlight(clock.gps), footprint);
+        earth.draw(camera, size, overlay.atmosphere, orbit::sunlight(clock.gps), footprint, clock.gps);
         overlay.finish();
         if (capture && remaining == 1)
             orbit::capture(size);
@@ -100,14 +125,14 @@ int main(int argc, char** argv) try {
                           << timings[113] << " ms\n";
             }
         }
-        if (smoke || bench || capture) {
+        if (!options.interactive()) {
             if (glGetError() != GL_NO_ERROR)
                 return 1;
             if (--remaining == 0)
                 return 0;
         }
     }
-    return (smoke || bench || capture) ? 1 : 0;
+    return (!options.interactive()) ? 1 : 0;
 } catch (const std::exception& error) {
     std::cerr << "OrbitLens: " << error.what() << '\n';
     return 1;
