@@ -1,3 +1,4 @@
+#include "Controls.hpp"
 #include <cstdio>
 #include "Overlay.hpp"
 #include "simulation/Clock.hpp"
@@ -7,28 +8,26 @@
 namespace orbit {
 void Overlay::timeline(Clock& clock) {
     const auto& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos({0, io.DisplaySize.y - 82});
-    ImGui::SetNextWindowSize({io.DisplaySize.x, 82});
-    ImGui::Begin("Timeline", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-    if (ImGui::Button("Live")) {
+    ui::panel("Timeline", {0, io.DisplaySize.y - 88}, {io.DisplaySize.x, 88});
+    if (ui::button("Live", 65, clock.live)) {
         clock.live = true;
         clock.paused = false;
         clock.gps = nowGps();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Replay")) {
+    if (ui::button("Replay", 80, !clock.live)) {
         clock.reset();
         clock.paused = false;
     }
     ImGui::SameLine();
-    if (ImGui::Button(clock.paused ? "Play" : "Pause") ||
+    if (ui::button(clock.paused ? "Play" : "Pause", 76) ||
         (!io.WantCaptureKeyboard && ImGui::IsKeyPressed(ImGuiKey_Space)))
         clock.toggle();
     ImGui::SameLine();
-    if (ImGui::Button("Reset"))
+    if (ui::button("Reset time", 98))
         clock.reset();
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(90);
+    ImGui::SetNextItemWidth(96);
     char rate[32];
     std::snprintf(rate, sizeof rate, "%+.0fx", clock.live ? 1 : clock.speed);
     if (ImGui::BeginCombo("##speed", rate)) {
@@ -46,21 +45,42 @@ void Overlay::timeline(Clock& clock) {
     char time[48]{};
     if (auto t = std::gmtime(&stamp))
         std::strftime(time, sizeof time, "%Y-%m-%d  %H:%M:%S GPS", t);
-    ImGui::TextColored({.32f, .86f, 1, 1}, "%s   %s",
-                       clock.live     ? "LIVE"
-                       : clock.paused ? "PAUSED"
-                                      : "REPLAY",
-                       time);
+    ImGui::SetCursorPos({480, 20});
+    const auto color = clock.live ? ui::green : clock.paused ? ui::amber : ui::cyan;
+    ui::dot(color);
+    ImGui::TextColored(color, "%s", clock.live ? "LIVE" : clock.paused ? "PAUSED" : "REPLAY");
+    ImGui::SameLine(568);
+    ImGui::TextUnformatted(time);
+    double days = (clock.gps - clock.epoch) / 86400.;
+    ImGui::SetCursorPos({io.DisplaySize.x - 197, 20});
+    ImGui::TextColored(std::abs(days) > 7 ? ui::amber : ImVec4(.6f, .72f, .84f, 1),
+                       std::abs(days) > 7 ? "OUT OF RANGE  %+.1f d" : "YUMA   /   ToA %+.1f d", days);
+    ImGui::SetCursorPos({14, 53});
+    ImGui::TextDisabled("-7 d");
     ImGui::SameLine();
-    double days = (clock.gps - clock.epoch) / 86400;
-    if (io.DisplaySize.x > 950)
-        ImGui::TextColored(std::abs(days) > 7 ? ImVec4(1, .55f, .22f, 1) : ImVec4(.6f, .7f, .82f, 1),
-                           "  YUMA prediction   ToA %+.1f d  %s", days,
-                           std::abs(days) > 7 ? "OUT OF RANGE" : "");
-    float hours = float(days * 24);
-    ImGui::SetNextItemWidth(-1);
-    if (ImGui::SliderFloat("##time", &hours, -168, 168, "ToA %+.2f hours", ImGuiSliderFlags_AlwaysClamp))
-        clock.seek(clock.epoch + hours * 3600.);
+    const float width = io.DisplaySize.x - 110;
+    auto start = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton("##timeline", {width, 20});
+    const float t = std::clamp((io.MousePos.x - start.x) / width, 0.f, 1.f);
+    if (ImGui::IsItemActive())
+        clock.seek(clock.epoch + (t - .5) * 14 * 86400);
+    if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+        ImGui::SetTooltip("ToA %+.2f h", (t - .5f) * 336);
+    auto* draw = ImGui::GetWindowDrawList();
+    float x = start.x, y = start.y + 8;
+    float cursor =
+        x + width * std::clamp(float((clock.gps - clock.epoch) / (14 * 86400) + .5), 0.f, 1.f);
+    draw->AddLine({x, y}, {x + width, y}, IM_COL32(54, 80, 101, 255), 4);
+    draw->AddLine({x, y}, {cursor, y}, IM_COL32(53, 170, 212, 255), 4);
+    for (int i = 0; i <= 56; ++i) {
+        float tick = x + width * i / 56;
+        float height = i % 4 ? 2 : 6;
+        draw->AddLine({tick, y - height}, {tick, y + height}, IM_COL32(130, 163, 191, 220));
+    }
+    draw->AddCircleFilled({cursor, y}, 7, IM_COL32(80, 213, 252, 255));
+    draw->AddCircleFilled({cursor, y}, 3, IM_COL32_WHITE);
+    ImGui::SameLine();
+    ImGui::TextDisabled("+7 d");
     ImGui::End();
 }
 } // namespace orbit

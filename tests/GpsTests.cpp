@@ -94,3 +94,15 @@ TEST(Gps, ReplayReproducesPositionAcrossWeekBoundary) {
         glm::length(sat.position(2451 * weekSeconds + 0.5) - sat.position(2451 * weekSeconds - 0.5)),
         5000);
 }
+
+#include "gnss/Footprint.hpp"
+TEST(Footprint, NadirConeAndHorizon) {
+    glm::dvec3 satellite{4 * radius, 0, 0};
+    auto footprint = Footprint::nadir(satellite, glm::radians(12.));
+    double a = footprint.halfAngle;
+    auto edge = radius * glm::dvec3(cos(a), sin(a), 0);
+    EXPECT_NEAR(glm::degrees(acos(glm::dot(glm::normalize(edge - satellite), -footprint.axis))), 6.,
+                1e-9);
+    EXPECT_NEAR(Footprint::nadir(satellite, tau / 2).halfAngle, acos(.25), 1e-7);
+    EXPECT_EQ(Footprint::nadir(satellite, 0).halfAngle, 0);
+}

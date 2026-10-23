@@ -5,6 +5,7 @@ struct GLFWwindow;
 namespace orbit {
 class OrbitCamera;
 class Overlay {
+    bool visibleOnly_ = false, observerTab_ = false;
     bool vsync_ = true;
 
   public:

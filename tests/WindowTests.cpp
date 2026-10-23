@@ -34,7 +34,7 @@ TEST(Earth, TexturedGlobeAgainstDarkSky) {
     orbit::Window window(false);
     orbit::Earth earth;
     orbit::OrbitCamera camera;
-    camera.zoom(12.4f);
+    camera.zoom(5.9f);
     camera.update(2);
     constexpr int w = 800, h = 500;
     glViewport(0, 0, w, h);

@@ -7,6 +7,9 @@
 namespace orbit {
 struct Constellation {
     Observer observer;
+    bool inspectRequested = false;
+    bool showFootprint = true;
+    float fovDegrees = 12.f;
     bool lines = false;
     size_t selected = 0;
     bool track = false, panels = true;

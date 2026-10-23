@@ -8,8 +8,12 @@ struct Projection {
     ImVec2 size;
     glm::vec3 eye;
     glm::mat4 vp;
+    double scale;
     std::optional<ImVec2> operator()(glm::dvec3 meters) const {
-        glm::vec3 point(meters / radius);
+        // Scale the entire ellipse about the geocentre, including its marker.
+        return projectWorld(glm::vec3(meters * (scale / radius)));
+    }
+    std::optional<ImVec2> projectWorld(glm::vec3 point) const {
         auto ray = point - eye;
         float t = glm::clamp(-glm::dot(ray, eye) / glm::dot(ray, ray), 0.f, 1.f);
         auto closest = eye + t * ray;
@@ -24,9 +28,11 @@ struct Projection {
 } // namespace
 
 void Constellation::draw(const OrbitCamera& camera, const std::vector<Satellite>& fleet, double gps) {
+    if (camera.detail())
+        return;
     auto size = ImGui::GetIO().DisplaySize;
     auto* draw = ImGui::GetBackgroundDrawList();
-    Projection project{size, camera.eye(), camera.viewProjection(size.x / size.y)};
+    Projection project{size, camera.eye(), camera.viewProjection(size.x / size.y), camera.orbitScale()};
     const auto& io = ImGui::GetIO();
     if (!io.WantCaptureMouse && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
         float nearest = 13;
@@ -36,6 +42,8 @@ void Constellation::draw(const OrbitCamera& camera, const std::vector<Satellite>
                 continue;
             auto distance = std::hypot(p->x - io.MousePos.x, p->y - io.MousePos.y);
             if (distance < nearest) {
+                if (ImGui::IsMouseDoubleClicked(0))
+                    inspectRequested = true;
                 nearest = distance;
                 selected = i;
             }
@@ -55,8 +63,24 @@ void Constellation::draw(const OrbitCamera& camera, const std::vector<Satellite>
                 last = p;
             }
         }
+    if (showFootprint) {
+        const auto position = fleet.at(selected).position(gps);
+        auto center = project.projectWorld(glm::normalize(glm::vec3(position)));
+        if (center) {
+            draw->AddCircleFilled(*center, 3, IM_COL32(255, 187, 87, 255));
+            if (auto icon = project(position)) {
+                for (int i = 0; i < 12; ++i) {
+                    auto at = [&](float t) {
+                        return ImVec2{center->x + (icon->x - center->x) * t,
+                                      center->y + (icon->y - center->y) * t};
+                    };
+                    draw->AddLine(at(i / 12.f), at((i + .5f) / 12.f), IM_COL32(255, 187, 87, 185));
+                }
+            }
+        }
+    }
     if (lines) {
-        auto site = project(observer.up() * radius * 1.001);
+        auto site = project.projectWorld(glm::vec3(observer.up() * 1.001));
         if (site) {
             for (const auto& sat : fleet) {
                 auto point = sat.position(gps);

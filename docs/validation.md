@@ -35,3 +35,14 @@ The modern time conversion assumes GPS minus UTC is 18 seconds. Update this
 constant after any new leap second. The Sun uses an approximate solar direction.
 Visibility excludes unhealthy satellites and applies the configured geometric
 elevation mask. Terrain, buildings, refraction and signal delays are omitted.
+
+## Display and hypothetical sensor
+
+For an Earth-centred satellite distance d, Earth radius R and sensor half-angle
+b, the geocentric footprint half-angle is asin((d/R) sin b) − b. Clamp b to
+asin(R/d) at the horizon. Surface radius is R times the geocentric angle.
+The shader compares the surface normal against the satellite direction.
+Changing the orbit display scale leaves these physical inputs unchanged.
+Compact-view sight lines are schematic. The close-up uses a local frame in
+metres and a generic bus with solar arrays. Its geometry, attitude and studio
+lighting are illustrative and shared across PRNs.

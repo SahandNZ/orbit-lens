@@ -19,6 +19,7 @@ Window::Window(bool visible) : handle_(nullptr, glfwDestroyWindow) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+    glfwWindowHint(GLFW_SAMPLES, 4);
     glfwWindowHint(GLFW_VISIBLE, visible ? GLFW_TRUE : GLFW_FALSE);
     handle_.reset(glfwCreateWindow(1200, 760, "OrbitLens", nullptr, nullptr));
     if (!handle_) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
