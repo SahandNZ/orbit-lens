@@ -1,6 +1,8 @@
 # OrbitLens engineering roadmap
 
-Budget 6–8 weeks for one developer. Build and run the test suite at each
+The eight phases are implemented in v0.8.0. See [validation](docs/validation.md) for measured accuracy and [the README](README.md) for performance and remaining platform checks.
+
+Original budget of 6–8 weeks for one developer. Build and run the test suite at each
 milestone. Review the visible change and the new engineering decision before
 starting the next phase. Add tests alongside each feature.
 
@@ -23,12 +25,11 @@ and OpenGL. Start with a single window and one ImGui context.
 - `src/main.cpp` owns the application lifetime and coordinates frames.
 - `src/rendering` owns the window, context and future GPU objects. `src/camera`
   will map input to view and projection matrices. `src/ui` owns Dear ImGui.
-- The planned `orbit_engine` library will contain `math`, `orbital`, `gnss` and
+- The `orbit_engine` target exposes `orbital`, `gnss` and
   `simulation`. It must compile and run tests without a display, GLFW, GLAD or
   ImGui. Keep shared value types in `core` only when multiple modules need them.
-- UI actions update the simulation through the application. The engine emits
-  a read-only snapshot for each requested epoch. Rendering and inspection share
-  that snapshot so timeline seeks cannot leave stale inspector values.
+- UI actions update the simulation through the application. Rendering and inspection query the same immutable almanac
+  at a shared GPS epoch so timeline seeks cannot leave stale inspector values.
 - Keep shaders in `shaders/`, credited visual assets in `assets/`, almanacs and
   reference fixtures in `data/`, and validation reports in `docs/`.
 
@@ -49,7 +50,7 @@ age. Keep model accuracy distinct from solver precision.
 
 ## Live and Replay
 
-Implement a pure position query by GPS epoch in Phase 3. In Phase 5, Live
+The engine evaluates positions at a given GPS epoch. Live
 follows the current clock using a dated almanac. Show data age, source and
 validity warnings. Label results as predicted positions, never telemetry.
 Use simulation time for the Sun direction. Replay keeps the original almanac,

@@ -34,25 +34,58 @@ TEST(Earth, TexturedGlobeAgainstDarkSky) {
     orbit::Window window(false);
     orbit::Earth earth;
     orbit::OrbitCamera camera;
+    camera.zoom(12.4f);
+    camera.update(2);
     constexpr int w = 800, h = 500;
     glViewport(0, 0, w, h);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     earth.draw(camera, {w, h}, true);
-    std::vector<unsigned char> pixels(w*h*3);
+    std::vector<unsigned char> pixels(w * h * 3);
     glReadPixels(0, 0, w, h, GL_BGR, GL_UNSIGNED_BYTE, pixels.data());
     ASSERT_EQ(glGetError(), GL_NO_ERROR);
     double center{}, sky{};
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            const auto green = pixels[(y*w+x)*3+1];
-            if (x < 100) sky += green;
-            if (x >= 350 && x < 450 && y >= 200 && y < 300) center += green;
+            const auto green = pixels[(y * w + x) * 3 + 1];
+            if (x < 100)
+                sky += green;
+            if (x >= 350 && x < 450 && y >= 200 && y < 300)
+                center += green;
         }
     }
-    EXPECT_LT(sky / (100*h), 10);
+    EXPECT_LT(sky / (100 * h), 10);
     EXPECT_GT(center / 10000, 25);
-    std::array<unsigned char, 18> header{0,0,2,0,0,0,0,0,0,0,0,0,w%256,w/256,h%256,h/256,24,0};
+    std::array<unsigned char, 18> header{0, 0, 2, 0,       0,       0,       0,       0,  0,
+                                         0, 0, 0, w % 256, w / 256, h % 256, h / 256, 24, 0};
     std::ofstream frame("preview.tga", std::ios::binary);
     frame.write(reinterpret_cast<const char*>(header.data()), header.size());
     frame.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+}
+
+#include "rendering/Constellation.hpp"
+#include "ui/Overlay.hpp"
+TEST(Constellation, PicksFrontMarkerAndRejectsOccludedMarker) {
+    orbit::Window window(false);
+    orbit::Overlay overlay(window.native());
+    orbit::OrbitCamera camera;
+    orbit::Constellation scene;
+    std::ifstream input(ORBIT_ROOT "/data/gps.yuma");
+    const auto fleet = orbit::parseYuma(input, 2450);
+    const auto time = fleet.front().epoch;
+    for (int direction : {-1, 1}) {
+        camera.follow(fleet[3].position(time) * double(direction));
+        overlay.begin(camera, scene);
+        auto& io = ImGui::GetIO();
+        io.WantCaptureMouse = false;
+        io.MousePos = {io.DisplaySize.x / 2, io.DisplaySize.y / 2};
+        io.MouseClicked[0] = true;
+        io.MouseDown[0] = true;
+        io.MouseDownDuration[0] = 0;
+        scene.draw(camera, fleet, time);
+        overlay.finish();
+        if (direction < 0)
+            EXPECT_NE(scene.selected, 3u);
+        else
+            EXPECT_EQ(scene.selected, 3u);
+    }
 }

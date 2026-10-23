@@ -22,6 +22,7 @@ Window::Window(bool visible) : handle_(nullptr, glfwDestroyWindow) {
     glfwWindowHint(GLFW_VISIBLE, visible ? GLFW_TRUE : GLFW_FALSE);
     handle_.reset(glfwCreateWindow(1200, 760, "OrbitLens", nullptr, nullptr));
     if (!handle_) throw std::runtime_error("Cannot create an OpenGL 4.1 Core window");
+    glfwSetWindowSizeLimits(native(), 960, 650, GLFW_DONT_CARE, GLFW_DONT_CARE);
     glfwMakeContextCurrent(native());
     if (!gladLoadGL(glfwGetProcAddress) || !GLAD_GL_VERSION_4_1)
         throw std::runtime_error("OpenGL 4.1 is required");

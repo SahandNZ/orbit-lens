@@ -14,6 +14,6 @@ public:
     Earth();
     Earth(const Earth&) = delete;
     Earth& operator=(const Earth&) = delete;
-    void draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere) const;
+    void draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere, glm::vec3 sun = {0.9759f,-0.19518f,0.09759f}) const;
 };
 }

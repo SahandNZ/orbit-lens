@@ -81,7 +81,7 @@ Earth::Earth() {
     glGenerateMipmap(GL_TEXTURE_2D);
 }
 
-void Earth::draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere) const {
+void Earth::draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere, glm::vec3 sun) const {
     const auto vp = camera.viewProjection(float(size.x) / size.y);
     const auto uniform = [this](const char* name) { return glGetUniformLocation(gpu_.program, name); };
     glUseProgram(gpu_.program);
@@ -92,6 +92,7 @@ void Earth::draw(const OrbitCamera& camera, glm::ivec2 size, bool atmosphere) co
     glUniformMatrix4fv(uniform("viewProjection"), 1, GL_FALSE, glm::value_ptr(vp));
     glUniformMatrix4fv(uniform("inverseVP"), 1, GL_FALSE, glm::value_ptr(glm::inverse(vp)));
     glUniform3fv(uniform("eye"), 1, glm::value_ptr(camera.eye()));
+    glUniform3fv(uniform("sun"),1,glm::value_ptr(sun));
     glUniform2f(uniform("resolution"), size.x, size.y);
     glUniform1i(uniform("atmosphere"), atmosphere);
     glDisable(GL_DEPTH_TEST);

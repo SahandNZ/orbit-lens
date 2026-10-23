@@ -8,7 +8,7 @@ uniform vec2 resolution;
 uniform mat4 inverseVP;
 uniform bool sky;
 uniform bool atmosphere;
-const vec3 sun = vec3(0.9759, -0.19518, 0.09759);
+uniform vec3 sun;
 const vec3 air = vec3(0.12, 0.45, 1.0);
 
 float hash(vec2 p) {
