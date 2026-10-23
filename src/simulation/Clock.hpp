@@ -11,12 +11,30 @@ inline double nowGps() {
     return duration<double>(system_clock::now().time_since_epoch()).count() - gpsUnixEpoch + gpsMinusUtc;
 }
 struct Clock {
-    double epoch, gps, speed = 60;
+    const double epoch;
+    double gps, speed = 1;
+
+  private:
+    double origin_;
+    bool anchoredToLive_ = true;
+
+  public:
     bool live = true, paused = false;
-    explicit Clock(double start) : epoch(start), gps(start) {}
+    explicit Clock(double start) : epoch(start), gps(start), origin_(start) {}
+    void goLive(double now) {
+        live = true;
+        paused = false;
+        speed = 1;
+        anchoredToLive_ = true;
+        origin_ = gps = now;
+    }
+    // Keep the last live origin fixed during scrubbing or pause.
+    double offset() const { return gps - origin_; }
+    bool liveOrigin() const { return anchoredToLive_; }
+    void seekOffset(double seconds) { seek(origin_ + seconds); }
     void advance(double elapsed, double now) {
         if (live)
-            gps = now;
+            origin_ = gps = now;
         else if (!paused)
             gps += elapsed * speed;
     }
@@ -25,9 +43,15 @@ struct Clock {
         gps = when;
     }
     void reset() {
+        origin_ = epoch;
+        anchoredToLive_ = false;
         seek(epoch);
         paused = true;
         speed = 60;
+    }
+    void replay() {
+        reset();
+        paused = false;
     }
     void toggle() {
         live = false;

@@ -8,16 +8,14 @@
 namespace orbit {
 void Overlay::timeline(Clock& clock) {
     const auto& io = ImGui::GetIO();
-    ui::panel("Timeline", {0, io.DisplaySize.y - 96}, {io.DisplaySize.x, 96});
+    const ui::Layout layout{io.DisplaySize};
+    ui::panel("Timeline", {layout.gap, layout.timelineTop()}, {layout.width(), layout.timelineHeight});
     if (ui::button("Live", 83, clock.live, icon::broadcast)) {
-        clock.live = true;
-        clock.paused = false;
-        clock.gps = nowGps();
+        clock.goLive(nowGps());
     }
     ImGui::SameLine();
     if (ui::button("Replay", 94, !clock.live, icon::refresh)) {
-        clock.reset();
-        clock.paused = false;
+        clock.replay();
     }
     ImGui::SameLine();
     if (ui::button("##previous", 36, false, icon::player_skip_back))
@@ -40,7 +38,7 @@ void Overlay::timeline(Clock& clock) {
     ImGui::SameLine();
     ImGui::SetNextItemWidth(90);
     char rate[32];
-    std::snprintf(rate, sizeof rate, "%+.0fx", clock.live ? 1 : clock.speed);
+    std::snprintf(rate, sizeof rate, "%+.0fx", clock.speed);
     if (ImGui::BeginCombo("##speed", rate)) {
         for (int speed : {-3600, -600, -60, -1, 1, 10, 60, 600, 3600}) {
             std::snprintf(rate, sizeof rate, "%+dx", speed);
@@ -60,27 +58,44 @@ void Overlay::timeline(Clock& clock) {
     const auto color = clock.live ? ui::green : clock.paused ? ui::amber : ui::cyan;
     ui::dot(color);
     ImGui::TextColored(color, "%s", clock.live ? "LIVE" : clock.paused ? "PAUSED" : "REPLAY");
-    ImGui::SameLine(590);
+    ImGui::SameLine(581);
     ImGui::TextUnformatted(time);
-    double days = (clock.gps - clock.epoch) / 86400.;
-    ImGui::SetCursorPos({io.DisplaySize.x - 166, 21});
-    ImGui::TextColored(std::abs(days) > 7 ? ui::amber : ImVec4(.6f, .72f, .84f, 1),
-                       std::abs(days) > 7 ? "OUT OF RANGE  %+.1f d" : "YUMA   /   ToA %+.1f d", days);
-    ImGui::SetCursorPos({16, 59});
+    constexpr double day = 86400., range = 7 * day;
+    const bool stale = std::abs(clock.gps - clock.epoch) > range;
+    const char* reference = clock.live ? "Now" : clock.liveOrigin() ? "Live start" : "ToA";
+    char offset[48];
+    if (clock.live)
+        std::snprintf(offset, sizeof offset, "Now   0 s");
+    else if (std::abs(clock.offset()) < 3600)
+        std::snprintf(offset, sizeof offset, "%s   %+.0f s", reference, clock.offset());
+    else
+        std::snprintf(offset, sizeof offset, "%s   %+.2f h", reference, clock.offset() / 3600);
+    const float right = ImGui::GetWindowContentRegionMax().x;
+    std::string status = stale ? "Stale YUMA  |  " : "";
+    status += offset;
+    if (stale && layout.width() < 1050)
+        status = "Stale  |  " + std::string(offset);
+    ImGui::SetCursorPos({right - ImGui::CalcTextSize(status.c_str()).x, 21});
+    ImGui::TextColored(stale ? ui::amber : ui::muted, "%s", status.c_str());
+    ImGui::SetItemTooltip("YUMA epoch offset: %+.2f days", (clock.gps - clock.epoch) / day);
+
+    const float pad = ImGui::GetStyle().WindowPadding.x;
+    const float gutter = ImGui::CalcTextSize("+7 d").x + 12;
+    const float width = layout.width() - 2 * (pad + gutter);
+    ImGui::SetCursorPos({pad, 59});
     ImGui::TextDisabled("-7 d");
-    ImGui::SameLine();
-    const float width = io.DisplaySize.x - 102;
-    auto start = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorPos({pad + gutter, 57});
+    const auto start = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("##timeline", {width, 20});
-    const float t = std::clamp((io.MousePos.x - start.x) / width, 0.f, 1.f);
+    const double t = std::clamp((io.MousePos.x - start.x) / width, 0.f, 1.f);
+    const double seconds = std::abs(t - .5) * width < 3 ? 0 : (t - .5) * 2 * range;
     if (ImGui::IsItemActive())
-        clock.seek(clock.epoch + (t - .5) * 14 * 86400);
+        clock.seekOffset(seconds);
     if (ImGui::IsItemHovered() || ImGui::IsItemActive())
-        ImGui::SetTooltip("ToA %+.2f h", (t - .5f) * 336);
+        ImGui::SetTooltip("%s %+.2f h", reference, seconds / 3600.);
     auto* draw = ImGui::GetWindowDrawList();
-    float x = start.x, y = start.y + 8;
-    float cursor =
-        x + width * std::clamp(float((clock.gps - clock.epoch) / (14 * 86400) + .5), 0.f, 1.f);
+    float x = start.x, y = start.y + 10;
+    float cursor = x + width * std::clamp(float(clock.offset() / (2 * range) + .5), 0.f, 1.f);
     draw->AddLine({x, y}, {x + width, y}, IM_COL32(54, 80, 101, 255), 4);
     draw->AddLine({x, y}, {cursor, y}, IM_COL32(53, 170, 212, 255), 4);
     for (int i = 0; i <= 56; ++i) {
@@ -90,7 +105,7 @@ void Overlay::timeline(Clock& clock) {
     }
     draw->AddCircleFilled({cursor, y}, 7, IM_COL32(80, 213, 252, 255));
     draw->AddCircleFilled({cursor, y}, 3, IM_COL32_WHITE);
-    ImGui::SameLine();
+    ImGui::SetCursorPos({right - ImGui::CalcTextSize("+7 d").x, 59});
     ImGui::TextDisabled("+7 d");
     ImGui::End();
 }

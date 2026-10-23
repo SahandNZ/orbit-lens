@@ -69,17 +69,22 @@ void groundPanel(Constellation& scene, const std::vector<Satellite>& fleet, doub
 void Overlay::panels(Constellation& scene, OrbitCamera& camera, const std::vector<Satellite>& fleet,
                      double gps) {
     const auto size = ImGui::GetIO().DisplaySize;
-    const float height = size.y - 180;
+    const ui::Layout layout{size};
+    const float height = layout.sideHeight();
     // Centre both camera passes in the usable viewport, including on narrow windows.
-    const float width = size.x - (scene.panels ? 512.f : 0.f);
+    const float width =
+        size.x - (scene.panels ? layout.fleetWidth + layout.inspectorWidth + 2 * layout.gap : 0.f);
     const float coverage = camera.detail() ? .84f : .765f;
-    camera.frame({scene.panels ? -52.f / size.x : 0.f, 36.f / size.y},
+    camera.frame({scene.panels ? (layout.fleetWidth - layout.inspectorWidth) / size.x : 0.f,
+                  (layout.timelineHeight - layout.toolbarHeight) / size.y},
                  (width - 52.f) / (coverage * size.y));
     if (scene.panels) {
-        ui::panel("Fleet", {12, 72}, {218, height});
+        ui::panel("Fleet", {layout.gap, layout.sideTop()}, {layout.fleetWidth, height});
         ui::heading("Constellation");
-        ImGui::SameLine(164);
-        ImGui::TextColored(ui::cyan, "%02zu", fleet.size());
+        char count[16];
+        std::snprintf(count, sizeof count, "%02zu", fleet.size());
+        ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize(count).x);
+        ImGui::TextColored(ui::cyan, "%s", count);
         ImGui::Spacing();
         ImGui::SetNextItemWidth(-1);
         ImGui::InputTextWithHint("##search", "Search PRN", search_, sizeof search_);
@@ -150,7 +155,8 @@ void Overlay::panels(Constellation& scene, OrbitCamera& camera, const std::vecto
         ImGui::EndChild();
         ImGui::End();
 
-        ui::panel("Inspector", {size.x - 282, 72}, {270, height});
+        ui::panel("Inspector", {layout.inspectorLeft(), layout.sideTop()},
+                  {layout.inspectorWidth, height});
         auto& sat = fleet.at(scene.selected);
         auto p = sat.position(gps);
         char name[40];
@@ -161,10 +167,12 @@ void Overlay::panels(Constellation& scene, OrbitCamera& camera, const std::vecto
         ImGui::TextColored(sat.health ? ui::amber : ui::green, "%s", sat.health ? "Check" : "Healthy");
         ImGui::Spacing();
         ui::tabs("Satellite", "Observer", observerTab_);
+        ImGui::BeginChild(observerTab_ ? "Observer details" : "Satellite details");
         if (observerTab_) {
             groundPanel(scene, fleet, gps);
         } else {
-            if (ui::button(camera.detail() ? "Earth" : "Inspect", 124, false,
+            const auto rowWidth = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x;
+            if (ui::button(camera.detail() ? "Earth" : "Inspect", rowWidth - 99, false,
                            camera.detail() ? icon::world : icon::zoom_in, true)) {
                 camera.inspect(!camera.detail());
                 scene.track = false;
@@ -174,7 +182,6 @@ void Overlay::panels(Constellation& scene, OrbitCamera& camera, const std::vecto
             if (ui::button(scene.track ? "Tracking" : "Track", 99, scene.track, icon::current_location))
                 scene.track = !scene.track;
             ImGui::EndDisabled();
-            ImGui::Spacing();
             if (camera.detail())
                 ImGui::TextColored(ui::amber, "Illustrative 3D model");
             auto value = [](const char* label, const char* format, double number) {
@@ -197,7 +204,7 @@ void Overlay::panels(Constellation& scene, OrbitCamera& camera, const std::vecto
             value("Y", "%+.2f", p.y / 1000);
             value("Z", "%+.2f", p.z / 1000);
             ImGui::Separator();
-            ui::toggle("Simulated FOV", scene.showFootprint, 143);
+            ui::toggle("Simulated FOV", scene.showFootprint, rowWidth - 80);
             ImGui::SetItemTooltip(
                 "Hypothetical camera pointing straight down.\nGPS almanacs contain no imaging data.");
             ImGui::SameLine();
@@ -217,12 +224,12 @@ void Overlay::panels(Constellation& scene, OrbitCamera& camera, const std::vecto
             auto look = scene.observer.look(p);
             ui::section("OBSERVER ANGLES");
             ImGui::Text("Azimuth %.1f°     Elevation %+.1f°", look.azimuth, look.elevation);
-            ImGui::Spacing();
             ui::dot(look.elevation >= scene.observer.mask && !sat.health ? ui::green : ui::amber);
             ImGui::TextDisabled("%s", sat.health                              ? "Unhealthy"
                                       : look.elevation >= scene.observer.mask ? "Above elevation mask"
                                                                               : "Below elevation mask");
         }
+        ImGui::EndChild();
         ImGui::End();
     }
     if (scene.inspectRequested) {
@@ -238,8 +245,8 @@ void Overlay::panels(Constellation& scene, OrbitCamera& camera, const std::vecto
         char hint[100];
         std::snprintf(hint, sizeof hint, "G%02d   /   3D MODEL     Drag to rotate   +   Scroll to zoom",
                       fleet.at(scene.selected).prn);
-        draw->AddText({(size.x - ImGui::CalcTextSize(hint).x) / 2, 75}, IM_COL32(175, 225, 248, 255),
-                      hint);
+        draw->AddText({(size.x - ImGui::CalcTextSize(hint).x) / 2, layout.sideTop() + 4},
+                      IM_COL32(175, 225, 248, 255), hint);
     }
 }
 } // namespace orbit

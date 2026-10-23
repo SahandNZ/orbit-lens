@@ -176,9 +176,54 @@ TEST(Toolbar, SelectCloudsThenClearWithoutChangingCamera) {
         frame(x, y, false);
     };
     click(300, 30);
-    click(450, 110);
+    click(450, 122);
     EXPECT_TRUE(earth.weather.clouds);
-    click(305, 110);
+    click(305, 122);
     EXPECT_FALSE(earth.weather.clouds);
     EXPECT_EQ(start, camera.eye());
+}
+
+#include "simulation/Clock.hpp"
+TEST(Timeline, ResumeLiveFromReplayAndPause) {
+    orbit::Window window(false);
+    orbit::Overlay overlay(window.native());
+    orbit::OrbitCamera camera;
+    orbit::Constellation scene;
+    orbit::Clock clock(orbit::nowGps() + 2 * 86400);
+    auto frame = [&](float x, bool down) {
+        auto& io = ImGui::GetIO();
+        io.AddMousePosEvent(x, 688);
+        io.AddMouseButtonEvent(0, down);
+        overlay.begin(camera, scene);
+        clock.advance(1. / 60, orbit::nowGps());
+        overlay.timeline(clock);
+        overlay.finish();
+    };
+    auto click = [&](float x) {
+        frame(x, false);
+        frame(x, true);
+        frame(x, false);
+        frame(x, false);
+    };
+    click(155);
+    ASSERT_FALSE(clock.live);
+    EXPECT_EQ(clock.speed, 60);
+    click(58);
+    EXPECT_TRUE(clock.live);
+    EXPECT_DOUBLE_EQ(clock.offset(), 0);
+    EXPECT_FALSE(clock.paused);
+    EXPECT_NEAR(clock.gps, orbit::nowGps(), 1);
+    EXPECT_EQ(clock.speed, 1);
+    click(268);
+    EXPECT_TRUE(clock.paused);
+    click(268);
+    EXPECT_FALSE(clock.paused);
+    EXPECT_EQ(clock.speed, 1);
+    clock.speed = -600;
+    clock.paused = true;
+    click(58);
+    EXPECT_TRUE(clock.live);
+    EXPECT_DOUBLE_EQ(clock.offset(), 0);
+    EXPECT_FALSE(clock.paused);
+    EXPECT_EQ(clock.speed, 1);
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Icons.hpp"
+#include "Layout.hpp"
 #include <imgui.h>
 #include <string>
 #include <algorithm>

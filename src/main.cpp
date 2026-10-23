@@ -19,7 +19,8 @@ struct RunOptions {
     bool benchmark() const { return argument == "--benchmark"; }
     bool capture() const {
         constexpr std::string_view modes[] = {"--capture",       "--capture-closeup", "--capture-model",
-                                              "--capture-scale", "--capture-weather", "--capture-small"};
+                                              "--capture-scale", "--capture-weather", "--capture-small",
+                                              "--capture-live"};
         return std::find(std::begin(modes), std::end(modes), argument) != std::end(modes);
     }
     bool interactive() const { return !smoke() && !benchmark() && !capture(); }
@@ -72,13 +73,12 @@ int main(int argc, char** argv) try {
         prepareWeather(earth.weather);
     orbit::Clock clock(fleet.front().epoch);
     if (options.hasFile()) {
-        clock.reset();
-        clock.paused = false;
+        clock.replay();
     }
     double previous = glfwGetTime();
     int remaining = bench ? 150 : 3;
     std::vector<double> timings;
-    if (capture || bench) {
+    if ((capture || bench) && options.argument != "--capture-live") {
         clock.reset();
         clock.seek(clock.epoch - 36000);
         clock.paused = capture;

@@ -27,7 +27,9 @@ satellite icons and paths. The orbital engine has no window or graphics dependen
 
 ![Illustrative spacecraft view](docs/model.png)
 
-- Live uses system time and the loaded YUMA file to predict positions. The
+- Live synchronizes to the system clock at 1× and keeps the timeline centred at
+  Now (0 s). Pausing or seeking freezes the reference at the last live instant.
+  The YUMA age warning still uses the original almanac epoch. The
   offline snapshot never refreshes automatically. The timeline warns beyond
   seven days from the first record's time of applicability (ToA).
 - Replay starts at ToA at 60×. Space pauses or resumes. Change speed to reverse
@@ -112,7 +114,7 @@ selection and occlusion. The startup test draws three complete frames. Keep
 the source tree present because assets and shaders use build-time paths.
 
 Run `./build/OrbitLens --capture` for a reproducible paused scene in orbitlens.tga
-with variants `--capture-closeup`, `--capture-scale` `--capture-model`, `--capture-small` and the network-dependent `--capture-weather`. Run `./build/OrbitLens --benchmark` for a hidden window with VSync disabled.
+with variants `--capture-live`, `--capture-closeup`, `--capture-scale` `--capture-model`, `--capture-small` and the network-dependent `--capture-weather`. Run `./build/OrbitLens --benchmark` for a hidden window with VSync disabled.
 The latter skips 30 warmup frames and measures 120 frames including GPU completion
 from the timeline update through buffer swap, excluding event polling and UI setup.
 

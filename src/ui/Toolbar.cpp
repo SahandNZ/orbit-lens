@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "Overlay.hpp"
 #include "Controls.hpp"
 #include "rendering/Earth.hpp"
@@ -6,17 +7,20 @@
 namespace orbit {
 void Overlay::toolbar(OrbitCamera& camera, Constellation& scene, Earth* earth) {
     const auto& io = ImGui::GetIO();
-    ui::panel("Toolbar", {0, 0}, {io.DisplaySize.x, 60});
+    const ui::Layout layout{io.DisplaySize};
+    ui::panel("Toolbar", {layout.gap, layout.gap}, {layout.width(), layout.toolbarHeight});
+    const auto origin = ImGui::GetWindowPos();
     auto* draw = ImGui::GetWindowDrawList();
-    draw->AddCircle({32, 30}, 11, IM_COL32(73, 221, 255, 255), 40, 1.8f);
-    draw->AddEllipse({32, 30}, {19, 5}, IM_COL32(110, 181, 225, 255), -.55f, 40, 1.5f);
-    draw->AddCircleFilled({48, 20}, 3.2f, IM_COL32(255, 171, 72, 255));
+    draw->AddCircle({origin.x + 32, origin.y + 30}, 11, IM_COL32(73, 221, 255, 255), 40, 1.8f);
+    draw->AddEllipse({origin.x + 32, origin.y + 30}, {19, 5}, IM_COL32(110, 181, 225, 255), -.55f, 40,
+                     1.5f);
+    draw->AddCircleFilled({origin.x + 48, origin.y + 20}, 3.2f, IM_COL32(255, 171, 72, 255));
     ImGui::SetCursorPos({59, 19});
     ui::heading("OrbitLens");
     ImGui::SetCursorPos({157, 13});
     if (ui::button("Layers", 92, ImGui::IsPopupOpen("Display"), icon::stack_2))
         ImGui::OpenPopup("Display");
-    ImGui::SetNextWindowPos({157, 53});
+    ImGui::SetNextWindowPos({ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y + 6});
     ImGui::SetNextWindowSize({242, 0});
     if (ImGui::BeginPopup("Display")) {
         ui::section("VISUAL LAYERS");
@@ -40,7 +44,7 @@ void Overlay::toolbar(OrbitCamera& camera, Constellation& scene, Earth* earth) {
         if (ui::button("Weather", 108, w.clouds || w.rain || ImGui::IsPopupOpen("Weather data"),
                        icon::world))
             ImGui::OpenPopup("Weather data");
-        ImGui::SetNextWindowPos({254, 53});
+        ImGui::SetNextWindowPos({ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y + 6});
         ImGui::SetNextWindowSize({286, 0});
         if (ImGui::BeginPopup("Weather data")) {
             ui::heading("Earth imagery");
@@ -69,8 +73,8 @@ void Overlay::toolbar(OrbitCamera& camera, Constellation& scene, Earth* earth) {
     if (ui::button("##panels", 38, scene.panels, icon::layout_sidebar))
         scene.panels = !scene.panels;
     ImGui::SetItemTooltip("Toggle side panels");
-    bool compact = io.DisplaySize.x < 1110;
-    ImGui::SameLine(std::max(431.f, io.DisplaySize.x * .5f - 159.f));
+    bool compact = layout.width() < 1110;
+    ImGui::SameLine(std::max(431.f, layout.width() * .5f - 159.f));
     if (ui::button("Reset view", 117, false, icon::focus_2)) {
         scene.track = false;
         camera.reset();
@@ -86,7 +90,7 @@ void Overlay::toolbar(OrbitCamera& camera, Constellation& scene, Earth* earth) {
     if (ui::button(compact ? "##zoom" : "Zoom", compact ? 38 : 91, false, icon::zoom_reset))
         camera.resetZoom();
     ImGui::SetItemTooltip("Reset zoom");
-    ImGui::SetCursorPos({io.DisplaySize.x - 221, 13});
+    ImGui::SetCursorPos({layout.width() - 221, 13});
     if (camera.detail()) {
         if (ui::button("Back to Earth", 129, true, icon::arrow_left))
             camera.inspect(false);
@@ -96,8 +100,10 @@ void Overlay::toolbar(OrbitCamera& camera, Constellation& scene, Earth* earth) {
         ImGui::SetItemTooltip("Orbit radius: %s. Markers remain enlarged.",
                               camera.trueScale() ? "physical" : "38% of actual");
     }
-    ImGui::SetCursorPos({io.DisplaySize.x - 80, 21});
-    ImGui::TextColored(ui::cyan, "%.0f FPS", io.Framerate);
+    char fps[24];
+    std::snprintf(fps, sizeof fps, "%.0f FPS", io.Framerate);
+    ImGui::SetCursorPos({ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize(fps).x, 21});
+    ImGui::TextColored(ui::cyan, "%s", fps);
     ImGui::End();
     if (earth && (earth->weather.clouds || earth->weather.rain)) {
         auto& w = earth->weather;
@@ -112,7 +118,7 @@ void Overlay::toolbar(OrbitCamera& camera, Constellation& scene, Earth* earth) {
             status += "    Partial / offline";
         float width = ImGui::CalcTextSize(status.c_str()).x;
         auto* bg = ImGui::GetBackgroundDrawList();
-        float x = (io.DisplaySize.x - width) / 2, y = io.DisplaySize.y - 132;
+        float x = (io.DisplaySize.x - width) / 2, y = layout.timelineTop() - 36;
         bg->AddRectFilled({x - 10, y - 4}, {x + width + 10, y + 21}, IM_COL32(7, 17, 29, 235), 6);
         bg->AddText({x, y}, IM_COL32(194, 221, 244, 255), status.c_str());
     }

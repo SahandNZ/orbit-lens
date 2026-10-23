@@ -84,6 +84,7 @@ TEST(Gps, ReplayReproducesPositionAcrossWeekBoundary) {
     const auto fleet = parseYuma(input, 2450);
     const auto& sat = fleet.front();
     orbit::Clock clock(sat.epoch);
+    clock.replay();
     clock.seek(2451 * weekSeconds - 30);
     clock.advance(1, 0);
     const auto expected = sat.position(clock.gps);
@@ -118,4 +119,26 @@ TEST(Sky, EquatorialAxesAndJ2000GreenwichRotation) {
     EXPECT_NEAR(x.y, 0., 1e-10);
     auto west = skyRotation(j2000 + 86164.09 / 4) * glm::dvec4(meridian, 0);
     EXPECT_NEAR(west.y, -1., 1e-6);
+}
+
+TEST(Clock, LiveStaysCentredEvenWhenAlmanacEpochIsInTheFuture) {
+    orbit::Clock clock(300000);
+    clock.reset();
+    clock.speed = -600;
+    clock.goLive(100000);
+    EXPECT_DOUBLE_EQ(clock.offset(), 0);
+    clock.advance(3, 100003);
+    EXPECT_DOUBLE_EQ(clock.gps, 100003);
+    EXPECT_DOUBLE_EQ(clock.offset(), 0);
+    clock.seekOffset(-60);
+    EXPECT_DOUBLE_EQ(clock.gps, 99943);
+    EXPECT_FALSE(clock.live);
+    clock.goLive(100004);
+    clock.toggle();
+    clock.advance(1, 100005);
+    EXPECT_DOUBLE_EQ(clock.gps, 100004);
+    clock.reset();
+    EXPECT_FALSE(clock.liveOrigin());
+    EXPECT_DOUBLE_EQ(clock.gps, 300000);
+    EXPECT_DOUBLE_EQ(clock.offset(), 0);
 }
