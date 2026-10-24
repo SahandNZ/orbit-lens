@@ -5,7 +5,9 @@ Earth. The default dataset contains 32 satellites. OpenGL 4.1 renders the globe
 and time-dependent sunlight. Dear ImGui draws the controls and projected
 satellite icons and paths. The orbital engine has no window or graphics dependency.
 
-![OrbitLens replay with satellite inspector and simulated footprint](docs/orbitlens.png)
+[![OrbitLens at 600× replay speed, from GPS orbits to G19 and its simulated field of view](docs/orbitlens-demo.gif)](https://raw.githubusercontent.com/SahandNZ/orbit-lens/main/docs/orbitlens-demo.mp4)
+
+[Watch the 10-second demo (MP4, 30 fps)](https://raw.githubusercontent.com/SahandNZ/orbit-lens/main/docs/orbitlens-demo.mp4) · [Full-resolution screenshot](docs/orbitlens.png)
 
 ## Explore
 
